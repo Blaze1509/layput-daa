@@ -1,26 +1,112 @@
 'use client'
 import { useState } from 'react'
+import { signIn } from 'next-auth/react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, Camera } from 'lucide-react'
+import { signUpSchema, type SignUpInput } from '@/lib/validations'
+import { ZodError } from 'zod'
 
 export default function SignUp() {
   const [showPassword, setShowPassword] = useState(false)
-  const [formData, setFormData] = useState({
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState(false)
+  const [formData, setFormData] = useState<SignUpInput>({
     username: '',
     email: '',
     password: '',
     confirmPassword: ''
   })
+  const router = useRouter()
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (formData.password !== formData.confirmPassword) {
-      alert('Passwords do not match')
-      return
+    setLoading(true)
+    setError('')
+
+    try {
+      // Validate with Zod
+      const validatedData = signUpSchema.parse(formData);
+
+      const response = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(validatedData),
+      })
+
+      const data = await response.json()
+
+      if (response.ok) {
+        setSuccess(true)
+        
+        // Auto sign in after successful registration
+        const result = await signIn('credentials', {
+          email: validatedData.email,
+          password: validatedData.password,
+          redirect: false,
+        })
+
+        if (result?.ok) {
+          // Store user data in localStorage for navbar compatibility
+          localStorage.setItem('user', JSON.stringify({
+            name: data.user.username,
+            email: data.user.email
+          }))
+          
+          // Redirect to home page after successful signup and signin
+          setTimeout(() => {
+            router.push('/')
+          }, 1000)
+        }
+      } else {
+        setError(data.error || 'Sign up failed')
+      }
+    } catch (error) {
+      if (error instanceof ZodError) {
+        setError(error.issues[0].message)
+      } else {
+        console.error('Sign up error:', error)
+        setError('Network error. Please try again.')
+      }
+    } finally {
+      setLoading(false)
     }
-    const mockUser = { name: formData.username, email: formData.email }
-    localStorage.setItem('user', JSON.stringify(mockUser))
-    window.location.href = '/'
+  }
+
+  if (success) {
+    return (
+      <div className="
+        min-h-screen flex items-center justify-center px-4 py-8 transition-colors duration-300
+        bg-gradient-to-br from-dark-bg via-navy to-darker-bg
+        light:bg-gradient-to-br light:from-gray-50 light:via-white light:to-blue-50
+      ">
+        <div className="max-w-md w-full space-y-8 text-center">
+          <div className="
+            backdrop-blur-sm rounded-xl p-8 shadow-xl transition-all duration-300
+            bg-slate-800/50 border border-green-500/20 shadow-green-500/10
+            light:bg-white/80 light:border-green-200 light:shadow-green-500/10
+          ">
+            <div className="w-16 h-16 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
+              <svg className="w-8 h-8 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <h2 className="text-2xl font-bold text-white light:text-gray-900 mb-2">
+              Account Created Successfully!
+            </h2>
+            <p className="text-gray-400 light:text-gray-600 mb-4">
+              You're being signed in and redirected to the home page...
+            </p>
+            <div className="w-full bg-gray-700 light:bg-gray-200 rounded-full h-2">
+              <div className="bg-green-500 h-2 rounded-full animate-pulse" style={{ width: '100%' }}></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -50,6 +136,12 @@ export default function SignUp() {
           bg-slate-800/50 border border-cyan-500/20 shadow-cyan-500/10
           light:bg-white/80 light:border-blue-200 light:shadow-blue-500/10
         ">
+          {error && (
+            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-sm">
+              {error}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>
               <label className="
@@ -62,8 +154,9 @@ export default function SignUp() {
               <input
                 type="text"
                 required
+                disabled={loading}
                 className="
-                  w-full px-4 py-3 rounded-lg transition-all duration-300
+                  w-full px-4 py-3 rounded-lg transition-all duration-300 disabled:opacity-50
                   bg-slate-700/50 border border-slate-600 text-white placeholder-slate-400 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20
                   light:bg-gray-50 light:border-gray-300 light:text-gray-900 light:placeholder-gray-500 light:focus:border-blue-500 light:focus:ring-blue-500/20
                 "
@@ -84,8 +177,9 @@ export default function SignUp() {
               <input
                 type="email"
                 required
+                disabled={loading}
                 className="
-                  w-full px-4 py-3 rounded-lg transition-all duration-300
+                  w-full px-4 py-3 rounded-lg transition-all duration-300 disabled:opacity-50
                   bg-slate-700/50 border border-slate-600 text-white placeholder-slate-400 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20
                   light:bg-gray-50 light:border-gray-300 light:text-gray-900 light:placeholder-gray-500 light:focus:border-blue-500 light:focus:ring-blue-500/20
                 "
@@ -107,8 +201,9 @@ export default function SignUp() {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
+                  disabled={loading}
                   className="
-                    w-full px-4 py-3 rounded-lg pr-12 transition-all duration-300
+                    w-full px-4 py-3 rounded-lg pr-12 transition-all duration-300 disabled:opacity-50
                     bg-slate-700/50 border border-slate-600 text-white placeholder-slate-400 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20
                     light:bg-gray-50 light:border-gray-300 light:text-gray-900 light:placeholder-gray-500 light:focus:border-blue-500 light:focus:ring-blue-500/20
                   "
@@ -141,8 +236,9 @@ export default function SignUp() {
               <input
                 type="password"
                 required
+                disabled={loading}
                 className="
-                  w-full px-4 py-3 rounded-lg transition-all duration-300
+                  w-full px-4 py-3 rounded-lg transition-all duration-300 disabled:opacity-50
                   bg-slate-700/50 border border-slate-600 text-white placeholder-slate-400 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20
                   light:bg-gray-50 light:border-gray-300 light:text-gray-900 light:placeholder-gray-500 light:focus:border-blue-500 light:focus:ring-blue-500/20
                 "
@@ -154,55 +250,16 @@ export default function SignUp() {
 
             <button
               type="submit"
+              disabled={loading}
               className="
-                w-full py-3 px-4 rounded-lg font-medium transition-all duration-300 shadow-lg hover:scale-105
+                w-full py-3 px-4 rounded-lg font-medium transition-all duration-300 shadow-lg hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100
                 bg-gradient-to-r from-cyan-500 to-blue-600 text-white hover:from-cyan-600 hover:to-blue-700 shadow-cyan-500/25 hover:shadow-cyan-500/40
                 light:bg-gradient-to-r light:from-blue-500 light:to-purple-600 light:text-white light:hover:from-purple-600 light:hover:to-blue-700 light:shadow-blue-500/25 light:hover:shadow-blue-500/40
               "
             >
-              Create Account
+              {loading ? 'Creating Account...' : 'Create Account'}
             </button>
           </form>
-
-          <div className="mt-6">
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="
-                  w-full border-t transition-colors duration-300
-                  border-slate-600
-                  light:border-gray-300
-                "></div>
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="
-                  px-2 text-sm transition-colors duration-300
-                  bg-slate-800/50 text-slate-400
-                  light:bg-white/80 light:text-gray-600
-                ">Or sign up with</span>
-              </div>
-            </div>
-
-            <div className="mt-6 grid grid-cols-2 gap-3">
-              <button className="
-                w-full py-3 px-4 rounded-lg font-medium transition-all duration-300 hover:scale-105
-                bg-slate-700/50 border border-slate-600 text-slate-300 hover:bg-slate-600/50 hover:border-cyan-400/50
-                light:bg-gray-100 light:border-gray-300 light:text-gray-700 light:hover:bg-gray-200 light:hover:border-blue-400
-              ">
-                OAuth
-              </button>
-              <Link
-                href="/face-detection"
-                className="
-                  w-full py-3 px-4 rounded-lg font-medium transition-all duration-300 shadow-lg hover:scale-105 flex items-center justify-center space-x-2
-                  bg-gradient-to-r from-purple-500 to-pink-600 text-white hover:from-purple-600 hover:to-pink-700 shadow-purple-500/25 hover:shadow-purple-500/40
-                  light:bg-gradient-to-r light:from-purple-500 light:to-indigo-600 light:text-white light:hover:from-indigo-600 light:hover:to-purple-700 light:shadow-purple-500/25 light:hover:shadow-purple-500/40
-                "
-              >
-                <Camera size={18} />
-                <span>Face ID</span>
-              </Link>
-            </div>
-          </div>
 
           <p className="
             mt-6 text-center transition-colors duration-300

@@ -204,3 +204,31 @@ nav {
 .light ::-webkit-scrollbar-thumb:hover {
   background: linear-gradient(45deg, #6366f1, #a855f7);
 }
+@layer utilities {
+  .neon-rainbow-hover {
+    transition: all 0.3s ease;
+  }
+  
+  .neon-rainbow-hover:hover {
+    background: linear-gradient(45deg, #ff0080, #ff8000, #ffff00, #80ff00, #00ffff, #8000ff) !important;
+    background-size: 400% 400%;
+    animation: rainbow 3s linear infinite;
+    -webkit-background-clip: text !important;
+    background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+    color: transparent !important;
+    transform: translateY(-8px);
+    filter: drop-shadow(0 0 10px rgba(255, 0, 255, 0.3));
+  }
+  
+  /* Ensure FlipLink doesn't conflict */
+  .neon-rainbow-hover .motion-div,
+  .neon-rainbow-hover motion-div {
+    background: transparent !important;
+    -webkit-background-clip: unset !important;
+    background-clip: unset !important;
+    -webkit-text-fill-color: unset !important;
+  }
+  
+  /* Rest of your existing utilities... */
+}
